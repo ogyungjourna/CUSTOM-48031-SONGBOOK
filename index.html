@@ -9,6 +9,7 @@
         .container { max-width: 1000px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
         h1 { text-align: center; color: #2c3e50; margin-top: 0; }
         .status-bar { background: #e8f4f8; padding: 12px 15px; border-radius: 6px; margin-bottom: 18px; border: 1px solid #bce8f1; text-align: center; font-weight: bold; color: #1f5a70; }
+        .status-bar.error { background: #fdecea; border-color: #f5c6cb; color: #842029; }
         .nav-tabs { display: flex; gap: 10px; margin-bottom: 18px; border-bottom: 2px solid #ddd; padding-bottom: 10px; flex-wrap: wrap; }
         .tab-btn { padding: 10px 18px; background: #e0e0e0; color: #333; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
         .tab-btn.active { background: #3498db; color: white; }
@@ -105,39 +106,95 @@
     const pageSize = 50;
     let selectedSongNos = new Set();
 
-    async function initSongbook() {
-  try {
-    const res = await fetch('./songs.csv', { cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const csvText = await res.text();
-    const rows = parseSongsCsvFast(csvText);
-
-    songs = rows.map((r) => ({
-      no: r.NUMBER,
-      title: r.TITLE,
-      artist: r.ARTIST
-    }));
-
-    applyFiltersAndSort();
-  } catch (err) {
-    console.error(err);
-  }
-}
-
-    // Replace `loadSongs(raw)` below with whatever function your index.html calls right after `raw`
-    if (typeof loadSongs === 'function') {
-      loadSongs(raw);
-    } else {
-      console.log('Loaded rows:', raw.length, raw[0]);
+    function savePlaylists() {
+        localStorage.setItem('songhub_playlists_v2', JSON.stringify(playlists));
     }
-  } catch (err) {
-    console.error(err);
-    const el = document.querySelector('.status, #status, .error, #error');
-    if (el) el.textContent = 'Failed to load songs.csv: ' + err.message;
-  }
-}
 
-    if (tab === 'playlists') {
+    function splitCsvLine(line) {
+        const out = [];
+        let cur = '';
+        let quoted = false;
+        for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (quoted) {
+                if (ch === '"' && line[i + 1] === '"') {
+                    cur += '"';
+                    i++;
+                } else if (ch === '"') {
+                    quoted = false;
+                } else {
+                    cur += ch;
+                }
+            } else if (ch === '"') {
+                quoted = true;
+            } else if (ch === ',') {
+                out.push(cur);
+                cur = '';
+            } else {
+                cur += ch;
+            }
+        }
+        out.push(cur);
+        return out;
+    }
+
+    function parseSongsCsvFast(text) {
+        const lines = text.split(/\r?\n/);
+        if (lines.length < 2) return [];
+
+        const headers = splitCsvLine(lines[0]).map(h => h.trim().toUpperCase());
+        const iNum = headers.indexOf('NUMBER');
+        const iTitle = headers.indexOf('TITLE');
+        const iArtist = headers.indexOf('ARTIST');
+
+        const parsed = [];
+        for (let i = 1; i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (!line) continue;
+            const cols = splitCsvLine(line);
+            const no = (cols[iNum] ?? '').trim();
+            const title = (cols[iTitle] ?? '').trim();
+            const artist = (cols[iArtist] ?? '').trim();
+            if (!no && !title) continue;
+            if (SIC_REGEX.test(title) || SIC_REGEX.test(artist)) continue;
+            parsed.push({ no, title, artist });
+        }
+        return parsed;
+    }
+
+    async function initSongbook() {
+        const statusBar = document.getElementById('statusBar');
+        try {
+            statusBar.textContent = 'Downloading songs.csv...';
+            const res = await fetch('./songs.csv', { cache: 'no-store' });
+            if (!res.ok) throw new Error('HTTP ' + res.status + ' loading songs.csv');
+
+            statusBar.textContent = 'Parsing song catalog...';
+            const csvText = await res.text();
+            songs = parseSongsCsvFast(csvText);
+
+            statusBar.style.display = 'none';
+            document.getElementById('navTabs').style.display = 'flex';
+            document.getElementById('songViewSection').style.display = 'block';
+
+            updateCounts();
+            updatePlaylistDropdown();
+            applyFiltersAndSort();
+        } catch (err) {
+            console.error(err);
+            statusBar.classList.add('error');
+            statusBar.textContent = 'Failed to load songs.csv: ' + err.message;
+        }
+    }
+
+    function switchTab(tab) {
+        currentTab = tab;
+        selectedPlaylistName = null;
+        document.getElementById('mainTitle').textContent = 'SongHub Songbook';
+        document.getElementById('backToAllBtn').style.display = 'none';
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+
+        if (tab === 'playlists') {
             document.getElementById('tabPlaylists').classList.add('active');
             document.getElementById('songViewSection').style.display = 'none';
             document.getElementById('playlistViewSection').style.display = 'block';
