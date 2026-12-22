@@ -107,10 +107,12 @@
 
    async function initSongbook() {
   try {
+      const statusEl = document.querySelector('.status, #status, .error, #error');
+if (statusEl) statusEl.textContent = 'Loading 48,032 songs...';
     const res = await fetch('./songs.csv', { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status + ' loading songs.csv');
     const csvText = await res.text();
-    const rows = parseSongsCsv(csvText);
+    const rows = parseSongsCsvFast(csvText);
 
     // Provide both cases in case the rest of index.html expects UPPERCASE or lowercase
     const raw = rows.map((r) => ({
