@@ -106,10 +106,11 @@
     let selectedSongNos = new Set();
 
     async function initSongbook() {
-        try {
-            const res = await fetch('./songs.json', { cache: 'no-store' });
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            const raw = await res.json();
+  try {
+    const res = await fetch('./songs.csv', { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const csvText = await res.text();
+    const raw = parseSongsCsv(csvText);
 
             songs = raw
                 .map(item => ({
