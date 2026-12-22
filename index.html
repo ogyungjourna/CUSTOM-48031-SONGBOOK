@@ -105,45 +105,37 @@
     const pageSize = 50;
     let selectedSongNos = new Set();
 
-    async function initSongbook() {
-        try {
+   async function initSongbook() {
+  try {
     const res = await fetch('./songs.csv', { cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' loading songs.csv');
     const csvText = await res.text();
-    const raw = parseSongsCsv(csvText);
+    const rows = parseSongsCsv(csvText);
 
-            songs = raw
-                .map(item => ({
-                    no: String(item[0] ?? ''),
-                    title: String(item[1] ?? ''),
-                    artist: String(item[2] ?? '')
-                }))
-                .filter(s => !SIC_REGEX.test(s.title) && !SIC_REGEX.test(s.artist));
+    // Provide both cases in case the rest of index.html expects UPPERCASE or lowercase
+    const raw = rows.map((r) => ({
+      NUMBER: r.number,
+      TITLE: r.title,
+      ARTIST: r.artist,
+      number: r.number,
+      title: r.title,
+      artist: r.artist
+    }));
 
-            document.getElementById('statusBar').textContent = `✓ Loaded ${songs.length.toLocaleString()} songs (excluding "(sic)")`;
-            document.getElementById('navTabs').style.display = 'flex';
-            document.getElementById('songViewSection').style.display = 'block';
-            updateCounts();
-            updatePlaylistDropdown();
-            applyFiltersAndSort();
-        } catch (err) {
-            document.getElementById('statusBar').textContent = 'Could not auto-load songs.json. Make sure songs.json is in the same folder on GitHub Pages.';
-            console.error(err);
-        }
+    // Replace `loadSongs(raw)` below with whatever function your index.html calls right after `raw`
+    if (typeof loadSongs === 'function') {
+      loadSongs(raw);
+    } else {
+      console.log('Loaded rows:', raw.length, raw[0]);
     }
+  } catch (err) {
+    console.error(err);
+    const el = document.querySelector('.status, #status, .error, #error');
+    if (el) el.textContent = 'Failed to load songs.csv: ' + err.message;
+  }
+}
 
-    function savePlaylists() {
-        localStorage.setItem('songhub_playlists_v2', JSON.stringify(playlists));
-    }
-
-    function switchTab(tab) {
-        currentTab = tab;
-        selectedPlaylistName = null;
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        document.getElementById('backToAllBtn').style.display = 'none';
-        document.getElementById('mainTitle').textContent = 'SongHub Songbook';
-
-        if (tab === 'playlists') {
+    if (tab === 'playlists') {
             document.getElementById('tabPlaylists').classList.add('active');
             document.getElementById('songViewSection').style.display = 'none';
             document.getElementById('playlistViewSection').style.display = 'block';
