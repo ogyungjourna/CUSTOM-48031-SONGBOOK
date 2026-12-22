@@ -106,6 +106,57 @@
     let selectedSongNos = new Set();
 
     async function initSongbook() {
+        function parseSongsCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const next = text[i + 1];
+
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        field += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field);
+      field = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && next === '\n') i++;
+      row.push(field);
+      if (row.some((cell) => cell.trim() !== '')) rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += ch;
+    }
+  }
+  if (field.length || row.length) {
+    row.push(field);
+    if (row.some((cell) => cell.trim() !== '')) rows.push(row);
+  }
+
+  if (!rows.length) return [];
+  const headers = rows[0].map((h) => h.trim().toLowerCase());
+  const numIdx = headers.indexOf('number');
+  const titleIdx = headers.indexOf('title');
+  const artistIdx = headers.indexOf('artist');
+
+  return rows.slice(1).map((r) => ({
+    number: (r[numIdx] ?? '').trim(),
+    title: (r[titleIdx] ?? '').trim(),
+    artist: (r[artistIdx] ?? '').trim()
+  }));
+}
   try {
     const res = await fetch('./songs.csv', { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
