@@ -105,9 +105,8 @@
     const pageSize = 50;
     let selectedSongNos = new Set();
 
+    parseSongsCsvFast
    async function initSongbook() {
-  try {
-      const statusEl = document.querySelector('.status, #status, .error, #error');
 if (statusEl) statusEl.textContent = 'Loading 48,032 songs...';
     const res = await fetch('./songs.csv', { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status + ' loading songs.csv');
