@@ -105,20 +105,24 @@
     const pageSize = 50;
     let selectedSongNos = new Set();
 
-    parseSongsCsvFast
-   async function initSongbook() {
-if (statusEl) statusEl.textContent = 'Loading 48,032 songs...';
+    async function initSongbook() {
+  try {
     const res = await fetch('./songs.csv', { cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status + ' loading songs.csv');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     const csvText = await res.text();
     const rows = parseSongsCsvFast(csvText);
 
-    // Provide both cases in case the rest of index.html expects UPPERCASE or lowercase
-    const raw = rows.map((r) => ({
-      NUMBER: r.number,
-      TITLE: r.title,
-      ARTIST: r.artist,
+    songs = rows.map((r) => ({
+      no: r.NUMBER,
+      title: r.TITLE,
+      artist: r.ARTIST
     }));
+
+    applyFiltersAndSort();
+  } catch (err) {
+    console.error(err);
+  }
+}
 
     // Replace `loadSongs(raw)` below with whatever function your index.html calls right after `raw`
     if (typeof loadSongs === 'function') {
